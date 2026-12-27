@@ -235,10 +235,12 @@ class LibVLCVideo
 
 	public function loadFromSubItem(index:Int, ?options:Array<String>):Bool
 	{
-		if (mediaPlayer.media == null)
+		var media:Null<Media> = mediaPlayer.media;
+
+		if (media == null)
 			return false;
 
-		final subitems = mediaPlayer.media.subitems();
+		var subitems = media.subitems();
 
 		if (subitems == null || index < 0 || index >= subitems.length)
 			return false;
@@ -248,15 +250,20 @@ class LibVLCVideo
 
 	public function parseWithOptions(parse_flag:Int, timeout:Int):Bool
 	{
-		return mediaPlayer.media != null
-			? mediaPlayer.media.parseWithOptions(parse_flag, timeout)
-			: false;
+		var media:Null<Media> = mediaPlayer.media;
+
+		if (media == null)
+			return false;
+
+		return media.parseWithOptions(parse_flag, timeout);
 	}
 
 	public function parseStop():Void
 	{
-		if (mediaPlayer.media != null)
-			mediaPlayer.media.parseStop();
+		var media:Null<Media> = mediaPlayer.media;
+
+		if (media != null)
+			media.parseStop();
 	}
 
 	public function addSlave(type:Int, location:String, select:Bool):Bool
@@ -337,22 +344,30 @@ class LibVLCVideo
 
 	public function getMeta(e_meta:Int):Null<String>
 	{
-		return mediaPlayer.media != null
-			? mediaPlayer.media.getMeta(e_meta)
-			: null;
+		var media:Null<Media> = mediaPlayer.media;
+
+		if (media == null)
+			return null;
+
+		return media.getMeta(e_meta);
 	}
 
 	public function setMeta(e_meta:Int, value:String):Void
 	{
-		if (mediaPlayer.media != null)
-			mediaPlayer.media.setMeta(e_meta, value);
+		var media:Null<Media> = mediaPlayer.media;
+
+		if (media != null)
+			media.setMeta(e_meta, value);
 	}
 
 	public function saveMeta():Bool
 	{
-		return mediaPlayer.media != null
-			? mediaPlayer.media.saveMeta()
-			: false;
+		var media:Null<Media> = mediaPlayer.media;
+
+		if (media == null)
+			return false;
+
+		return media.saveMeta();
 	}
 
 	public function dispose():Void
@@ -405,17 +420,32 @@ class LibVLCVideo
 
 	public function getMrl():Null<String>
 	{
-		return mediaPlayer.media != null ? mediaPlayer.media.mrl : null;
+		var media:Null<Media> = mediaPlayer.media;
+
+		if (media == null)
+			return null;
+
+		return media.mrl;
 	}
 
 	public function getStats():Null<Stats>
 	{
-		return mediaPlayer.media != null ? mediaPlayer.media.stats : null;
+		var media:Null<Media> = mediaPlayer.media;
+
+		if (media == null)
+			return null;
+
+		return media.stats;
 	}
 
 	public function getDuration():Int64
 	{
-		return mediaPlayer.media != null ? mediaPlayer.media.duration : -1;
+		var media:Null<Media> = mediaPlayer.media;
+
+		if (media == null)
+			return -1;
+
+		return media.duration;
 	}
 
 	public function getIsPlaying():Bool
