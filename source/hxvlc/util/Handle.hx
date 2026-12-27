@@ -1,3 +1,4 @@
+
 package hxvlc.util;
 
 #if cpp
@@ -13,13 +14,6 @@ class Handle
 	/** Indicates whether the instance is still loading. */
 	public static var loading(default, null):Bool = false;
 
-	/**
-	 * Initializes the global instance of LibVLC if it isn't already.
-	 * 
-	 * @param options The additional options you can add to the instance.
-	 * 
-	 * @return `true` if the instance was created successfully or `false` if there was an error or the instance is still loading.
-	 */
 	public static function init(?options:Array<String>):Bool
 	{
 		if (!loading)
@@ -32,7 +26,7 @@ class Handle
 			{
 				sharedInstance = new Instance(options);
 
-				if (sharedInstance?.nativeInstance != null)
+				if (sharedInstance != null && sharedInstance.nativeInstance != null)
 				{
 					#if HXVLC_LOGGING
 					sharedInstance.setLog(function(info:haxe.PosInfos, level:Int, msg:String):Void
@@ -42,13 +36,13 @@ class Handle
 						#if HXVLC_SHOW_LOG_TYPE
 						switch (level)
 						{
-							case 0: /** Debug message */
+							case 0:
 								message = '[DEBUG] $message';
-							case 2: /** Important informational message */
+							case 2:
 								message = '[NOTICE] $message';
-							case 3: /** Warning (potential error) message */
+							case 3:
 								message = '[WARNING] $message';
-							case 4: /** Error message */
+							case 4:
 								message = '[ERROR] $message';
 						}
 						#end
@@ -80,12 +74,6 @@ class Handle
 		return false;
 	}
 
-	/**
-	 * Initializes the global instance of LibVLC asynchronously if it isn't already.
-	 * 
-	 * @param options The additional options you can add to the instance.
-	 * @param finishCallback A callback that is called after it finishes loading.
-	 */
 	public static function initAsync(?options:Array<String>, ?finishCallback:Bool->Void):Void
 	{
 		if (loading)
@@ -100,9 +88,6 @@ class Handle
 		});
 	}
 
-	/**
-	 * Frees the global instance of LibVLC.
-	 */
 	public static function dispose():Void
 	{
 		if (sharedInstance == null)
