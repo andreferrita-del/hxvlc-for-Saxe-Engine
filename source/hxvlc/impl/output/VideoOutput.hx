@@ -1,3 +1,4 @@
+
 package hxvlc.impl.output;
 
 #if cpp
@@ -9,7 +10,6 @@ import cpp.Stdlib;
 import cpp.UInt32;
 import cpp.VoidStarConstStar;
 
-import haxe.atomic.AtomicBool;
 import haxe.io.BytesData;
 
 import hxvlc.impl.externs.LibVLC;
@@ -19,10 +19,8 @@ import sys.thread.Mutex;
 /** Represents a LibVLC video output handler that receives decoded frames through native callbacks. */
 class VideoOutput
 {
-	/** Called when video frame data is ready to be displayed. */
 	public var onDisplay:Null<(pixels:Null<BytesData>) -> Void>;
 
-	/** Called when the video format is set up with dimensions. */
 	public var onFormatSetup:Null<(width:Int, height:Int) -> Void>;
 
 	@:noCompletion
@@ -53,22 +51,11 @@ class VideoOutput
 	private var nativeMediaPlayer:RawPointer<LibVLC_Media_Player_T>;
 
 	@:noCompletion
-	private var frameAllowed:AtomicBool;
+	private var frameAllowed:Bool;
 
 	@:noCompletion
-	private var framePending:AtomicBool;
+	private var framePending:Bool;
 
-	/**
-	 * Creates a new VideoOutput instance for rendering video frames.
-	 * 
-	 * NOTE: In order to force the output size, you need to set both `outputWidth` and `outputHeight`, otherwise itll be ignored.
-	 * 
-	 * @param mediaPlayer The media player to attach LibVLC video callbacks to.
-	 * @param width (Optional) Pixel width to force the LibVLC output to.
-	 * @param height (Optional) Pixel height to force the LibVLC output to.
-	 * @param chroma Pixel chroma string (e.g. "RV32").
-	 * @param bytesPerPixel Number of bytes per pixel for the chosen chroma.
-	 */
 	public function new(mediaPlayer:MediaPlayer, ?outputWidth:Int, ?outputHeight:Int, chroma:String, bytesPerPixel:Int):Void
 	{
 		if (mediaPlayer.nativeMediaPlayer == null)
@@ -80,21 +67,32 @@ class VideoOutput
 		this.chroma = chroma;
 		this.bytesPerPixel = bytesPerPixel;
 		this.nativeMediaPlayer = mediaPlayer.nativeMediaPlayer;
-		this.frameAllowed = new AtomicBool(true);
-		this.framePending = new AtomicBool(false);
 
-		LibVLC.video_set_callbacks(nativeMediaPlayer, Function.fromStaticFunction(VideoOutputCallbacks.videoLock),
-			Function.fromStaticFunction(VideoOutputCallbacks.videoUnlock), Function.fromStaticFunction(VideoOutputCallbacks.videoDisplay),
-			untyped __cpp__('this'));
+		this.frameAllowed = true;
+		this.framePending = false;
+
+		LibVLC.video_set_callbacks(
+			nativeMediaPlayer,
+			Function.fromStaticFunction(VideoOutputCallbacks.videoLock),
+			Function.fromStaticFunction(VideoOutputCallbacks.videoUnlock),
+			Function.fromStaticFunction(VideoOutputCallbacks.videoDisplay),
+			untyped __cpp__('this')
+		);
 
 		@:nullSafety(Off)
-		LibVLC.video_set_format_callbacks(nativeMediaPlayer, Function.fromStaticFunction(VideoOutputCallbacks.videoFormatSetup), null);
+		LibVLC.video_set_format_callbacks(
+			nativeMediaPlayer,
+			Function.fromStaticFunction(VideoOutputCallbacks.videoFormatSetup),
+			null
+		);
 	}
 
 	/** Lets exactly one frame through while the player is not playing. */
 	public function invalidate():Void
 	{
-		frameAllowed.store(true);
+		mutex.acquire();
+		frameAllowed = true;
+		mutex.release();
 	}
 }
 
@@ -112,7 +110,6 @@ private class VideoOutputCallbacks
 		if (videoOutput != null)
 		{
 			untyped __cpp__('int stackBase');
-
 			untyped __cpp__('hx::SetTopOfStack(&stackBase, true)');
 
 			videoOutput.mutex.acquire();
@@ -137,7 +134,6 @@ private class VideoOutputCallbacks
 		if (videoOutput != null)
 		{
 			untyped __cpp__('int stackBase');
-
 			untyped __cpp__('hx::SetTopOfStack(&stackBase, true)');
 
 			videoOutput.mutex.release();
@@ -156,21 +152,26 @@ private class VideoOutputCallbacks
 		if (videoOutput != null)
 		{
 			untyped __cpp__('int stackBase');
-
 			untyped __cpp__('hx::SetTopOfStack(&stackBase, true)');
 
-			if (LibVLC.media_player_is_playing(videoOutput.nativeMediaPlayer) != 0 || videoOutput.frameAllowed.exchange(false))
+			var shouldDisplay:Bool = false;
+
+			videoOutput.mutex.acquire();
+
+			if (LibVLC.media_player_is_playing(videoOutput.nativeMediaPlayer) != 0 || videoOutput.frameAllowed)
 			{
-				videoOutput.framePending.store(true);
+				videoOutput.frameAllowed = false;
+				videoOutput.framePending = true;
+				shouldDisplay = true;
+			}
 
-				if (videoOutput.onDisplay != null)
-				{
-					videoOutput.mutex.acquire();
+			videoOutput.mutex.release();
 
-					videoOutput.onDisplay(videoOutput.pixels);
-
-					videoOutput.mutex.release();
-				}
+			if (shouldDisplay && videoOutput.onDisplay != null)
+			{
+				videoOutput.mutex.acquire();
+				videoOutput.onDisplay(videoOutput.pixels);
+				videoOutput.mutex.release();
 			}
 
 			untyped __cpp__('hx::SetTopOfStack((int *)0, true)');
@@ -189,18 +190,21 @@ private class VideoOutputCallbacks
 		if (videoOutput != null && videoOutput.onFormatSetup != null && videoOutput.chroma != null && videoOutput.bytesPerPixel > 0)
 		{
 			untyped __cpp__('int stackBase');
-
 			untyped __cpp__('hx::SetTopOfStack(&stackBase, true)');
 
 			#if HXCPP_GC_GENERATIONAL
 			untyped __cpp__('HX_CTX = HX_CTX_GET');
 			#end
 
-			Stdlib.nativeMemcpy(untyped chroma, untyped cpp.CastCharStar.fromString(videoOutput.chroma), videoOutput.chroma.length);
+			Stdlib.nativeMemcpy(
+				untyped chroma,
+				untyped cpp.CastCharStar.fromString(videoOutput.chroma),
+				videoOutput.chroma.length
+			);
 
 			videoOutput.mutex.acquire();
 
-			videoOutput.frameAllowed.store(true);
+			videoOutput.frameAllowed = true;
 
 			if ((videoOutput.outputWidth != null && videoOutput.outputWidth > 0)
 				&& (videoOutput.outputHeight != null && videoOutput.outputHeight > 0))
@@ -229,7 +233,10 @@ private class VideoOutputCallbacks
 			if (videoOutput.pixels == null)
 				videoOutput.pixels = new BytesData();
 
-			NativeArray.setSize(videoOutput.pixels, videoOutput.width * videoOutput.height * videoOutput.bytesPerPixel);
+			NativeArray.setSize(
+				videoOutput.pixels,
+				videoOutput.width * videoOutput.height * videoOutput.bytesPerPixel
+			);
 
 			videoOutput.onFormatSetup(videoOutput.width, videoOutput.height);
 
@@ -279,7 +286,8 @@ private class VideoOutputCallbacks
 
 					if (trackSarNum > 0 && trackSarDen > 0)
 					{
-						trackWidth = Math.floor(trackWidth / trackSarDen) * trackSarNum + Math.floor((trackWidth % trackSarDen) * trackSarNum / trackSarDen);
+						trackWidth = Math.floor(trackWidth / trackSarDen) * trackSarNum
+							+ Math.floor((trackWidth % trackSarDen) * trackSarNum / trackSarDen);
 					}
 
 					if (track[0].video[0].i_orientation == LibVLC_Video_Orient_Right_Bottom)
