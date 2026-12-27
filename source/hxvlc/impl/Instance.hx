@@ -1,3 +1,4 @@
+
 package hxvlc.impl;
 
 #if cpp
@@ -19,14 +20,17 @@ import hxvlc.impl.externs.LibVLC;
 
 import sys.thread.Mutex;
 
-/** Represents a implementation or wrapper for the native LibVLC instance */
+/** Represents an implementation or wrapper for the native LibVLC instance */
 class Instance extends Finalizeable
 {
 	#if (windows || macos)
 	@:noCompletion
 	private static function __init__():Void
 	{
-		final pluginPath:String = haxe.io.Path.join([haxe.io.Path.directory(Sys.programPath()), 'plugins']);
+		final pluginPath:String = haxe.io.Path.join([
+			haxe.io.Path.directory(Sys.programPath()),
+			'plugins'
+		]);
 
 		if (sys.FileSystem.exists(pluginPath))
 			Sys.putEnv('VLC_PLUGIN_PATH', pluginPath);
@@ -35,7 +39,10 @@ class Instance extends Finalizeable
 
 	/** The possible source paths that the LibVLC logs can come from */
 	@:noCompletion
-	private static final POSSIBLE_LIBVLC_LOG_PATHS:Array<String> = ['src', 'modules'];
+	private static final POSSIBLE_LIBVLC_LOG_PATHS:Array<String> = [
+		'src',
+		'modules'
+	];
 
 	/** Retrieves the LibVLC version. */
 	public static var version(get, never):String;
@@ -46,41 +53,46 @@ class Instance extends Finalizeable
 	/** Retrieves the LibVLC changeset. */
 	public static var changeset(get, never):String;
 
-	/** @return The default arguments for a LibVLC instance on `hxvlc`. */
+	/** @return The default arguments for a LibVLC instance on hxvlc. */
 	public static function defaultArgs():Array<String>
 	{
 		final args:Array<String> = [];
 
 		#if (android || ios)
-		args.push("--audio-resampler=soxr"); // High-quality audio resampler (default in VLC 4.0)
+		args.push("--audio-resampler=soxr");
 		#end
-		args.push("--ignore-config"); // Ignore any existing VLC config files
-		args.push("--drop-late-frames"); // Drop late video frames instead of trying to render them
-		args.push("--aout=adummy"); // Disable audio output (we use amem)
-		args.push("--intf=none"); // Disable interface / UI
-		args.push("--vout=vdummy"); // Disable video output (we use vmem)
-		args.push("--text-renderer=freetype"); // Use Freetype for subtitles/text overlays
-		args.push("--no-color"); // Disable colored console output
-		args.push("--no-lua"); // Disable Lua scripting engine
-		args.push("--no-interact"); // Disable interaction prompts
-		args.push("--no-keyboard-events"); // Disable keyboard input
-		args.push("--no-mouse-events"); // Disable mouse events
-		args.push("--no-snapshot-preview"); // Disable snapshot previews
-		args.push("--no-sout-keep"); // Disable streaming output persistence
-		args.push("--no-sub-autodetect-file"); // Don’t automatically load subtitle files
-		args.push("--no-video-title-show"); // Don’t show video title overlay at playback start
+
+		args.push("--ignore-config");
+		args.push("--drop-late-frames");
+		args.push("--aout=adummy");
+		args.push("--intf=none");
+		args.push("--vout=vdummy");
+		args.push("--text-renderer=freetype");
+		args.push("--no-color");
+		args.push("--no-lua");
+		args.push("--no-interact");
+		args.push("--no-keyboard-events");
+		args.push("--no-mouse-events");
+		args.push("--no-snapshot-preview");
+		args.push("--no-sout-keep");
+		args.push("--no-sub-autodetect-file");
+		args.push("--no-video-title-show");
+
 		#if (macos || ios)
-		args.push("--no-videotoolbox"); // Disable VideoToolbox hardware decoding (to make subtitles work)
+		args.push("--no-videotoolbox");
 		#end
-		args.push("--no-volume-save"); // Don’t save last volume level
-		args.push("--no-xlib"); // Disable X11 output (irrelevant on Apple)
+
+		args.push("--no-volume-save");
+		args.push("--no-xlib");
 
 		#if (windows || macos)
 		final pluginPath:Null<String> = Sys.getEnv('VLC_PLUGIN_PATH');
 
 		if (pluginPath != null)
 		{
-			if (sys.FileSystem.exists(haxe.io.Path.join([pluginPath, 'plugins.dat'])))
+			if (sys.FileSystem.exists(
+				haxe.io.Path.join([pluginPath, 'plugins.dat'])
+			))
 				args.push("--no-plugins-scan");
 			else
 				args.push("--reset-plugins-cache");
@@ -103,9 +115,9 @@ class Instance extends Finalizeable
 	private var onLog:Null<PosInfos->Int->String->Void>;
 
 	/**
-	 * Intializes the native LibVLC instance.
-	 * 
-	 * @param options The options the LibVLC instance should be initialized with (defaults to `defaultArgs()` if none are provided)
+	 * Initializes the native LibVLC instance.
+	 *
+	 * @param options The instance options. Uses defaultArgs() if null.
 	 */
 	public function new(?options:Array<String>):Void
 	{
@@ -113,9 +125,14 @@ class Instance extends Finalizeable
 
 		this.mutex = new Mutex();
 
-		final args:StdVector<ConstCharStar> = new StdVector<ConstCharStar>();
+		final args:StdVector<ConstCharStar> =
+			new StdVector<ConstCharStar>();
 
-		for (option in options ?? defaultArgs())
+		// Compatibility fix: replace null-coalescing operator.
+		final selectedOptions:Array<String> =
+			options != null ? options : defaultArgs();
+
+		for (option in selectedOptions)
 		{
 			if (option != null && option.length > 0)
 				args.push_back(option);
@@ -126,9 +143,9 @@ class Instance extends Finalizeable
 
 	/**
 	 * Sets the instance's user agent when a protocol requires it.
-	 * 
-	 * @param name The human-readable application name, e.g. "FooBar player 1.2.3"
-	 * @param http The HTTP User Agent, e.g. "FooBar/1.2.3 Python/2.6.0"
+	 *
+	 * @param name The human-readable application name.
+	 * @param http The HTTP User Agent.
 	 */
 	public function setUserAgent(name:String, http:String):Void
 	{
@@ -138,8 +155,8 @@ class Instance extends Finalizeable
 
 	/**
 	 * Sets a callback to receive log messages.
-	 * 
-	 * @param cb The callback function, or `null` to unset it.
+	 *
+	 * @param cb The callback function, or null to unset it.
 	 */
 	public function setLog(cb:PosInfos->Int->String->Void):Void
 	{
@@ -150,23 +167,25 @@ class Instance extends Finalizeable
 		{
 			onLog = cb;
 
-			LibVLC.log_set(nativeInstance, Function.fromStaticFunction(InstanceCallbacks.logCallback), untyped __cpp__('this'));
+			LibVLC.log_set(
+				nativeInstance,
+				Function.fromStaticFunction(InstanceCallbacks.logCallback),
+				untyped __cpp__('this')
+			);
 		}
 		else if (onLog != null)
 		{
 			LibVLC.log_unset(nativeInstance);
-
 			onLog = null;
 		}
 	}
 
-	/** Destroys the native LibVLC instance (even if not called, the GC will be picking it up if unused) */
+	/** Destroys the native LibVLC instance. */
 	public override function destroy():Void
 	{
 		if (nativeInstance != null)
 		{
 			LibVLC.release(nativeInstance);
-
 			nativeInstance = null;
 		}
 	}
@@ -206,19 +225,29 @@ private class InstanceCallbacks
 	@:noCompletion
 	@:noDebug
 	@:unreflective
-	public static function logCallback(data:RawPointer<cpp.Void>, level:Int, ctx:RawConstPointer<LibVLC_Log_T>, fmt:ConstCharStar, args:VarList):Void
+	public static function logCallback(
+		data:RawPointer<cpp.Void>,
+		level:Int,
+		ctx:RawConstPointer<LibVLC_Log_T>,
+		fmt:ConstCharStar,
+		args:VarList
+	):Void
 	{
-		final instance:Instance = untyped __cpp__('reinterpret_cast<Instance_obj *>({0})', data);
+		final instance:Instance =
+			untyped __cpp__('reinterpret_cast<Instance_obj *>({0})', data);
 
 		if (instance != null && instance.onLog != null)
 		{
 			untyped __cpp__('int stackBase');
-
 			untyped __cpp__('hx::SetTopOfStack(&stackBase, true)');
 
 			instance.mutex.acquire();
 
-			instance.onLog(getPosFromContext(ctx), level, getStringFromFormat(fmt, args));
+			instance.onLog(
+				getPosFromContext(ctx),
+				level,
+				getStringFromFormat(fmt, args)
+			);
 
 			instance.mutex.release();
 
@@ -229,13 +258,18 @@ private class InstanceCallbacks
 	@:noCompletion
 	@:noDebug
 	@:unreflective
-	private static function getStringFromFormat(fmt:ConstCharStar, args:VarList):String
+	private static function getStringFromFormat(
+		fmt:ConstCharStar,
+		args:VarList
+	):String
 	{
-		final len:Int = untyped vsnprintf_safe(untyped nullptr, 0, fmt, args);
+		final len:Int =
+			untyped vsnprintf_safe(untyped nullptr, 0, fmt, args);
 
 		if (len > 0)
 		{
-			final buffer:CastCharStar = cast Stdlib.nativeMalloc(len + 1);
+			final buffer:CastCharStar =
+				cast Stdlib.nativeMalloc(len + 1);
 
 			untyped vsnprintf_safe(buffer, len + 1, fmt, args);
 
@@ -252,15 +286,22 @@ private class InstanceCallbacks
 	@:noCompletion
 	@:noDebug
 	@:unreflective
-	private static function getPosFromContext(ctx:RawConstPointer<LibVLC_Log_T>):PosInfos
+	private static function getPosFromContext(
+		ctx:RawConstPointer<LibVLC_Log_T>
+	):PosInfos
 	{
 		final fileName:AsVar<ConstCharStar> = untyped nullptr;
-
 		final lineNumber:AsVar<UInt32> = 0;
 
-		LibVLC.log_get_context(ctx, untyped nullptr, RawPointer.addressOf(fileName), RawPointer.addressOf(lineNumber));
+		LibVLC.log_get_context(
+			ctx,
+			untyped nullptr,
+			RawPointer.addressOf(fileName),
+			RawPointer.addressOf(lineNumber)
+		);
 
-		var normalizedPath:String = fileName != null ? Path.normalize(fileName) : '';
+		var normalizedPath:String =
+			fileName != null ? Path.normalize(fileName) : '';
 
 		if (normalizedPath.length > 0)
 		{
@@ -270,7 +311,10 @@ private class InstanceCallbacks
 
 				if (index != -1)
 				{
-					normalizedPath = normalizedPath.substring(index, normalizedPath.length);
+					normalizedPath = normalizedPath.substring(
+						index,
+						normalizedPath.length
+					);
 					break;
 				}
 			}
