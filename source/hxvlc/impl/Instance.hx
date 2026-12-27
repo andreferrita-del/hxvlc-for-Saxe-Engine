@@ -120,26 +120,28 @@ class Instance extends Finalizeable
 	 * @param options The instance options. Uses defaultArgs() if null.
 	 */
 	public function new(?options:Array<String>):Void
-	{
-		super();
+{
+    super();
 
-		this.mutex = new Mutex();
+    this.mutex = new Mutex();
 
-		final args:StdVector<ConstCharStar> =
-			new StdVector<ConstCharStar>();
+    final selectedOptions:Array<String> =
+        options != null ? options : defaultArgs();
 
-		// Compatibility fix: replace null-coalescing operator.
-		final selectedOptions:Array<String> =
-			options != null ? options : defaultArgs();
+    final args:StdVector<ConstCharStar> =
+        new StdVector<ConstCharStar>();
 
-		for (option in selectedOptions)
-		{
-			if (option != null && option.length > 0)
-				args.push_back(option);
-		}
+    for (option in selectedOptions)
+    {
+        if (option != null && option.length > 0)
+        {
+            final nativeOption:ConstCharStar = option;
+            args.push_back(nativeOption);
+        }
+    }
 
-		nativeInstance = LibVLC.alloc(args.size(), args.data());
-	}
+    nativeInstance = LibVLC.alloc(args.size(), args.data());
+}
 
 	/**
 	 * Sets the instance's user agent when a protocol requires it.
