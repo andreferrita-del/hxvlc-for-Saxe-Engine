@@ -33,9 +33,7 @@ import sys.FileSystem;
 using StringTools;
 
 #if lime_openal
-#if lime_funkin
 import cpp.Stdlib;
-#end
 
 import lime.media.openal.AL;
 import lime.media.openal.ALBuffer;
@@ -217,9 +215,7 @@ class LibVLCVideo
 					return false;
 				}
 				else
-				{
 					return false;
-				}
 			}
 		}
 
@@ -549,25 +545,40 @@ class LibVLCVideo
 	@:noCompletion
 	public function update():Void
 	{
-		if (videoOutput != null && videoOutput.framePending.exchange(false))
+		if (videoOutput == null)
+			return;
+
+		var hasPendingFrame:Bool = false;
+
+		videoOutput.mutex.acquire();
+
+		if (videoOutput.framePending)
 		{
-			videoOutput.mutex.acquire();
-
-			if (video.bitmapData != null
-				&& video.bitmapData.__texture != null
-				&& videoOutput.pixels != null)
-			{
-				final videoTexture:Texture = cast(video.bitmapData.__texture, Texture);
-
-				videoTexture.uploadFromTypedArray(
-					UInt8Array.fromBytes(Bytes.ofData(videoOutput.pixels))
-				);
-
-				video.invalidateRender();
-			}
-
-			videoOutput.mutex.release();
+			videoOutput.framePending = false;
+			hasPendingFrame = true;
 		}
+
+		videoOutput.mutex.release();
+
+		if (!hasPendingFrame)
+			return;
+
+		videoOutput.mutex.acquire();
+
+		if (video.bitmapData != null
+			&& video.bitmapData.__texture != null
+			&& videoOutput.pixels != null)
+		{
+			final videoTexture:Texture = cast(video.bitmapData.__texture, Texture);
+
+			videoTexture.uploadFromTypedArray(
+				UInt8Array.fromBytes(Bytes.ofData(videoOutput.pixels))
+			);
+
+			video.invalidateRender();
+		}
+
+		videoOutput.mutex.release();
 	}
 
 	@:noCompletion
