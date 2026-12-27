@@ -1,4 +1,3 @@
-
 package hxvlc.impl;
 
 #if cpp
@@ -7,7 +6,6 @@ import cpp.ConstCharStar;
 import cpp.Function;
 import cpp.RawConstPointer;
 import cpp.RawPointer;
-import cpp.StdVector;
 import cpp.Stdlib;
 import cpp.UInt32;
 import cpp.VarList;
@@ -20,7 +18,9 @@ import hxvlc.impl.externs.LibVLC;
 
 import sys.thread.Mutex;
 
-/** Represents an implementation or wrapper for the native LibVLC instance */
+/**
+ * Represents an implementation or wrapper for the native LibVLC instance.
+ */
 class Instance extends Finalizeable
 {
 	#if (windows || macos)
@@ -120,28 +120,28 @@ class Instance extends Finalizeable
 	 * @param options The instance options. Uses defaultArgs() if null.
 	 */
 	public function new(?options:Array<String>):Void
-{
-    super();
+	{
+		super();
 
-    this.mutex = new Mutex();
+		this.mutex = new Mutex();
 
-    final selectedOptions:Array<String> =
-        options != null ? options : defaultArgs();
+		final selectedOptions:Array<String> =
+			options != null ? options : defaultArgs();
 
-    final args:StdVector<ConstCharStar> =
-        new StdVector<ConstCharStar>();
+		final args:StdVectorConstCharStar =
+			StdVectorConstCharStar.create();
 
-    for (option in selectedOptions)
-    {
-        if (option != null && option.length > 0)
-        {
-            final nativeOption:ConstCharStar = option;
-            args.push_back(nativeOption);
-        }
-    }
+		for (option in selectedOptions)
+		{
+			if (option != null && option.length > 0)
+			{
+				final nativeOption:ConstCharStar = option;
+				args.push_back(nativeOption);
+			}
+		}
 
-    nativeInstance = LibVLC.alloc(args.size(), args.data());
-}
+		nativeInstance = LibVLC.alloc(args.size(), args.data());
+	}
 
 	/**
 	 * Sets the instance's user agent when a protocol requires it.
@@ -211,16 +211,37 @@ class Instance extends Finalizeable
 	}
 }
 
+/**
+ * Explicit C++ vector type for LibVLC arguments.
+ */
+@:keep
+@:unreflective
+@:include("vector")
+@:native("std::vector<const char*>")
+extern class StdVectorConstCharStar
+{
+	@:native("std::vector<const char*>")
+	public static function create():StdVectorConstCharStar;
+
+	public function push_back(value:ConstCharStar):Void;
+
+	public function data():RawPointer<ConstCharStar>;
+
+	public function size():Int;
+}
+
 @:access(hxvlc.impl.Instance)
 @:cppInclude('stdarg.h')
-@:cppNamespaceCode('static int vsnprintf_safe(char* buffer, size_t size, const char* fmt, va_list args)
+@:cppNamespaceCode('
+static int vsnprintf_safe(char* buffer, size_t size, const char* fmt, va_list args)
 {
-    va_list copy;
-    va_copy(copy, args);
-    int len = vsnprintf(buffer, size, fmt, copy);
-    va_end(copy);
-    return len;
-}')
+	va_list copy;
+	va_copy(copy, args);
+	int len = vsnprintf(buffer, size, fmt, copy);
+	va_end(copy);
+	return len;
+}
+')
 @:unreflective
 private class InstanceCallbacks
 {
