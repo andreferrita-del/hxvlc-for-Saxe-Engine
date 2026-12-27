@@ -53,7 +53,7 @@ class FlxVideoSprite extends FlxSprite
 		bitmap = new FlxInternalVideo(#if cpp instance, #end antialiasing);
 		bitmap.onVideoFormatSetup.add(function():Void
 		{
-			final videoBitmapData:Null<BitmapData> = bitmap?.bitmapData;
+			final videoBitmapData:Null<BitmapData> = bitmap != null ? bitmap.bitmapData : null;
 
 			if (videoBitmapData != null)
 				loadGraphic(FlxGraphic.fromBitmapData(videoBitmapData, false, null, false));
