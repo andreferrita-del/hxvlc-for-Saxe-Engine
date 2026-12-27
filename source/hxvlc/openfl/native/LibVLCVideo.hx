@@ -1,3 +1,4 @@
+
 package hxvlc.openfl.native;
 
 #if (openfl && cpp)
@@ -32,7 +33,9 @@ import sys.FileSystem;
 using StringTools;
 
 #if lime_openal
+#if lime_funkin
 import cpp.Stdlib;
+#end
 
 import lime.media.openal.AL;
 import lime.media.openal.ALBuffer;
@@ -124,30 +127,54 @@ class LibVLCVideo
 		this.instance = instance;
 
 		this.mediaPlayer = new MediaPlayer(instance);
-
 		this.mediaPlayerEvents = new MediaPlayerEvents(mediaPlayer);
 
-		// I know this looks silly but, for some reason trying to null the instance inside one of the callbacks (for example onEndReached)
-		// crashes the whole thing, so by dispatching the events inside the main thread we bypass this issue, obviously this isnt the best solution
-		// but it is what it is
-		this.mediaPlayerEvents.onOpening = () -> MainLoop.runInMainThread(() -> video.onOpening.dispatch());
-		this.mediaPlayerEvents.onPlaying = () -> MainLoop.runInMainThread(() -> video.onPlaying.dispatch());
-		this.mediaPlayerEvents.onStopped = () -> MainLoop.runInMainThread(() -> video.onStopped.dispatch());
-		this.mediaPlayerEvents.onPaused = () -> MainLoop.runInMainThread(() -> video.onPaused.dispatch());
-		this.mediaPlayerEvents.onEndReached = () -> MainLoop.runInMainThread(() -> video.onEndReached.dispatch());
-		this.mediaPlayerEvents.onEncounteredError = () -> MainLoop.runInMainThread(() -> video.onEncounteredError.dispatch('Unknown Error'));
-		this.mediaPlayerEvents.onCorked = () -> MainLoop.runInMainThread(() -> video.onCorked.dispatch());
-		this.mediaPlayerEvents.onUncorked = () -> MainLoop.runInMainThread(() -> video.onUncorked.dispatch());
-		this.mediaPlayerEvents.onESAdded = (type:Int, id:Int) -> MainLoop.runInMainThread(() -> video.onESAdded.dispatch(type, id));
-		this.mediaPlayerEvents.onESDeleted = (type:Int, id:Int) -> MainLoop.runInMainThread(() -> video.onESDeleted.dispatch(type, id));
-		this.mediaPlayerEvents.onESSelected = (type:Int, id:Int) -> MainLoop.runInMainThread(() -> video.onESSelected.dispatch(type, id));
-		this.mediaPlayerEvents.onTimeChanged = (time:Int64) -> MainLoop.runInMainThread(() -> video.onTimeChanged.dispatch(time));
-		this.mediaPlayerEvents.onPositionChanged = (position:Single) -> MainLoop.runInMainThread(() -> video.onPositionChanged.dispatch(position));
-		this.mediaPlayerEvents.onLengthChanged = (length:Int64) -> MainLoop.runInMainThread(() -> video.onLengthChanged.dispatch(length));
-		this.mediaPlayerEvents.onMediaChanged = (media:Media) -> MainLoop.runInMainThread(() -> video.onMediaChanged.dispatch(media));
+		this.mediaPlayerEvents.onOpening = () ->
+			MainLoop.runInMainThread(() -> video.onOpening.dispatch());
+
+		this.mediaPlayerEvents.onPlaying = () ->
+			MainLoop.runInMainThread(() -> video.onPlaying.dispatch());
+
+		this.mediaPlayerEvents.onStopped = () ->
+			MainLoop.runInMainThread(() -> video.onStopped.dispatch());
+
+		this.mediaPlayerEvents.onPaused = () ->
+			MainLoop.runInMainThread(() -> video.onPaused.dispatch());
+
+		this.mediaPlayerEvents.onEndReached = () ->
+			MainLoop.runInMainThread(() -> video.onEndReached.dispatch());
+
+		this.mediaPlayerEvents.onEncounteredError = () ->
+			MainLoop.runInMainThread(() -> video.onEncounteredError.dispatch('Unknown Error'));
+
+		this.mediaPlayerEvents.onCorked = () ->
+			MainLoop.runInMainThread(() -> video.onCorked.dispatch());
+
+		this.mediaPlayerEvents.onUncorked = () ->
+			MainLoop.runInMainThread(() -> video.onUncorked.dispatch());
+
+		this.mediaPlayerEvents.onESAdded = (type:Int, id:Int) ->
+			MainLoop.runInMainThread(() -> video.onESAdded.dispatch(type, id));
+
+		this.mediaPlayerEvents.onESDeleted = (type:Int, id:Int) ->
+			MainLoop.runInMainThread(() -> video.onESDeleted.dispatch(type, id));
+
+		this.mediaPlayerEvents.onESSelected = (type:Int, id:Int) ->
+			MainLoop.runInMainThread(() -> video.onESSelected.dispatch(type, id));
+
+		this.mediaPlayerEvents.onTimeChanged = (time:Int64) ->
+			MainLoop.runInMainThread(() -> video.onTimeChanged.dispatch(time));
+
+		this.mediaPlayerEvents.onPositionChanged = (position:Single) ->
+			MainLoop.runInMainThread(() -> video.onPositionChanged.dispatch(position));
+
+		this.mediaPlayerEvents.onLengthChanged = (length:Int64) ->
+			MainLoop.runInMainThread(() -> video.onLengthChanged.dispatch(length));
+
+		this.mediaPlayerEvents.onMediaChanged = (media:Media) ->
+			MainLoop.runInMainThread(() -> video.onMediaChanged.dispatch(media));
 
 		setupVideo();
-
 		setupAudio();
 	}
 
@@ -204,7 +231,6 @@ class LibVLCVideo
 		if (load(location, options) && play())
 		{
 			pause();
-
 			return true;
 		}
 
@@ -213,17 +239,28 @@ class LibVLCVideo
 
 	public function loadFromSubItem(index:Int, ?options:Array<String>):Bool
 	{
-		return setMediaToMediaPlayer(mediaPlayer.media?.subitems()[index], options);
+		if (mediaPlayer.media == null)
+			return false;
+
+		final subitems = mediaPlayer.media.subitems();
+
+		if (subitems == null || index < 0 || index >= subitems.length)
+			return false;
+
+		return setMediaToMediaPlayer(subitems[index], options);
 	}
 
 	public function parseWithOptions(parse_flag:Int, timeout:Int):Bool
 	{
-		return mediaPlayer.media?.parseWithOptions(parse_flag, timeout) ?? false;
+		return mediaPlayer.media != null
+			? mediaPlayer.media.parseWithOptions(parse_flag, timeout)
+			: false;
 	}
 
 	public function parseStop():Void
 	{
-		mediaPlayer.media?.parseStop();
+		if (mediaPlayer.media != null)
+			mediaPlayer.media.parseStop();
 	}
 
 	public function addSlave(type:Int, location:String, select:Bool):Bool
@@ -304,17 +341,22 @@ class LibVLCVideo
 
 	public function getMeta(e_meta:Int):Null<String>
 	{
-		return mediaPlayer.media?.getMeta(e_meta);
+		return mediaPlayer.media != null
+			? mediaPlayer.media.getMeta(e_meta)
+			: null;
 	}
 
 	public function setMeta(e_meta:Int, value:String):Void
 	{
-		mediaPlayer.media?.setMeta(e_meta, value);
+		if (mediaPlayer.media != null)
+			mediaPlayer.media.setMeta(e_meta, value);
 	}
 
 	public function saveMeta():Bool
 	{
-		return mediaPlayer.media?.saveMeta() ?? false;
+		return mediaPlayer.media != null
+			? mediaPlayer.media.saveMeta()
+			: false;
 	}
 
 	public function dispose():Void
@@ -329,12 +371,14 @@ class LibVLCVideo
 
 			if (alBufferPool != null)
 			{
-				for (alBuffer in AL.sourceUnqueueBuffers(alSource, AL.getSourcei(alSource, AL.BUFFERS_QUEUED)))
+				for (alBuffer in AL.sourceUnqueueBuffers(
+					alSource,
+					AL.getSourcei(alSource, AL.BUFFERS_QUEUED)
+				))
 					alBufferPool.push(alBuffer);
 			}
 
 			AL.deleteSource(alSource);
-
 			alSource = null;
 		}
 
@@ -345,6 +389,7 @@ class LibVLCVideo
 		}
 
 		alQueuedBuffers = null;
+
 		#elseif lime_miniaudio
 		@:nullSafety(Off)
 		if (audioSource != null)
@@ -364,17 +409,17 @@ class LibVLCVideo
 
 	public function getMrl():Null<String>
 	{
-		return mediaPlayer.media?.mrl;
+		return mediaPlayer.media != null ? mediaPlayer.media.mrl : null;
 	}
 
 	public function getStats():Null<Stats>
 	{
-		return mediaPlayer.media?.stats;
+		return mediaPlayer.media != null ? mediaPlayer.media.stats : null;
 	}
 
 	public function getDuration():Int64
 	{
-		return mediaPlayer.media?.duration ?? -1;
+		return mediaPlayer.media != null ? mediaPlayer.media.duration : -1;
 	}
 
 	public function getIsPlaying():Bool
@@ -394,7 +439,8 @@ class LibVLCVideo
 
 	public function setTime(value:Int64):Int64
 	{
-		videoOutput?.invalidate();
+		if (videoOutput != null)
+			videoOutput.invalidate();
 
 		return mediaPlayer.time = value;
 	}
@@ -406,7 +452,8 @@ class LibVLCVideo
 
 	public function setPosition(value:Single):Single
 	{
-		videoOutput?.invalidate();
+		if (videoOutput != null)
+			videoOutput.invalidate();
 
 		return mediaPlayer.position = value;
 	}
@@ -436,18 +483,13 @@ class LibVLCVideo
 	{
 		#if lime_openal
 		if (alSource != null)
-		{
 			AL.sourcef(alSource, AL.GAIN, value);
-		}
+
 		#elseif lime_miniaudio
 		if (audioSource != null)
-		{
 			audioSource.gain = value;
-		}
 		else
-		{
 			audioSourceInitialGain = value;
-		}
 		#end
 
 		return value;
@@ -511,11 +553,15 @@ class LibVLCVideo
 		{
 			videoOutput.mutex.acquire();
 
-			if (video.bitmapData != null && video.bitmapData.__texture != null && videoOutput.pixels != null)
+			if (video.bitmapData != null
+				&& video.bitmapData.__texture != null
+				&& videoOutput.pixels != null)
 			{
 				final videoTexture:Texture = cast(video.bitmapData.__texture, Texture);
 
-				videoTexture.uploadFromTypedArray(UInt8Array.fromBytes(Bytes.ofData(videoOutput.pixels)));
+				videoTexture.uploadFromTypedArray(
+					UInt8Array.fromBytes(Bytes.ofData(videoOutput.pixels))
+				);
 
 				video.invalidateRender();
 			}
@@ -559,15 +605,22 @@ class LibVLCVideo
 					media.addOption(option);
 			}
 
-			// I know this looks silly but, for some reason trying to null the instance inside one of the callbacks (for example onEndReached)
-			// crashes the whole thing, so by dispatching the events inside the main thread we bypass this issue, obviously this isnt the best solution
-			// but it is what it is
 			mediaEvents = new MediaEvents(media);
-			mediaEvents.onMetaChanged = (type:Int) -> MainLoop.runInMainThread(() -> video.onMediaMetaChanged.dispatch(type));
-			mediaEvents.onParsedChanged = (status:Int) -> MainLoop.runInMainThread(() -> video.onMediaParsedChanged.dispatch(status));
-			mediaEvents.onSubItemAdded = (child:Media) -> MainLoop.runInMainThread(() -> video.onMediaSubItemAdded.dispatch(child));
-			mediaEvents.onDurationChanged = (duration:Int64) -> MainLoop.runInMainThread(() -> video.onMediaDurationChanged.dispatch(duration));
-			mediaEvents.onSubItemTreeAdded = (item:Media) -> MainLoop.runInMainThread(() -> video.onMediaSubItemTreeAdded.dispatch(item));
+
+			mediaEvents.onMetaChanged = (type:Int) ->
+				MainLoop.runInMainThread(() -> video.onMediaMetaChanged.dispatch(type));
+
+			mediaEvents.onParsedChanged = (status:Int) ->
+				MainLoop.runInMainThread(() -> video.onMediaParsedChanged.dispatch(status));
+
+			mediaEvents.onSubItemAdded = (child:Media) ->
+				MainLoop.runInMainThread(() -> video.onMediaSubItemAdded.dispatch(child));
+
+			mediaEvents.onDurationChanged = (duration:Int64) ->
+				MainLoop.runInMainThread(() -> video.onMediaDurationChanged.dispatch(duration));
+
+			mediaEvents.onSubItemTreeAdded = (item:Media) ->
+				MainLoop.runInMainThread(() -> video.onMediaSubItemTreeAdded.dispatch(item));
 
 			mediaPlayer.media = media;
 
@@ -582,32 +635,40 @@ class LibVLCVideo
 	@:noCompletion
 	private function setupVideo():Void
 	{
-		// The rendering is forced to be runned in the mainthread because of issues within openfl and flixel,
-		// so rather than having a crash, it would be best to keep it using this,
-		// it isnt the end of the world tho since, even with async rendering, the performance woudnt change,
-		// we aint losing nothing ¯\(ツ)/¯
 		videoOutput = new VideoOutput(mediaPlayer, null, null, "RV32", 4);
-		videoOutput.onFormatSetup = (width:Int, height:Int) -> MainLoop.runInMainThread(() -> videoOutput_onSetup(width, height));
+
+		videoOutput.onFormatSetup = (width:Int, height:Int) ->
+			MainLoop.runInMainThread(() -> videoOutput_onSetup(width, height));
 	}
 
 	@:noCompletion
 	private function videoOutput_onSetup(width:Int, height:Int):Void
 	{
-		if (videoOutput == null || Lib.current.stage?.context3D == null)
+		if (videoOutput == null
+			|| Lib.current.stage == null
+			|| Lib.current.stage.context3D == null)
 			return;
 
-		if (video.bitmapData != null && (video.bitmapData.width == width && video.bitmapData.height == height))
+		if (video.bitmapData != null
+			&& video.bitmapData.width == width
+			&& video.bitmapData.height == height)
 			return;
 
 		if (video.bitmapData != null)
 			video.bitmapData.dispose();
 
 		video.bitmapData = new BitmapData(0, 0, true, 0);
-
 		video.bitmapData.rect.setTo(0, 0, width, height);
 
-		video.bitmapData.__texture = new Texture(Lib.current.stage.context3D, width, height);
-		video.bitmapData.__textureContext = video.bitmapData.__texture.__textureContext;
+		video.bitmapData.__texture = new Texture(
+			Lib.current.stage.context3D,
+			width,
+			height
+		);
+
+		video.bitmapData.__textureContext =
+			video.bitmapData.__texture.__textureContext;
+
 		video.bitmapData.__resize(width, height);
 		video.bitmapData.__isValid = true;
 
@@ -619,17 +680,31 @@ class LibVLCVideo
 	{
 		#if lime_openal
 		#if lime_funkin
-		alUseSOFT_direct_channels ??= AL.isExtensionPresent("AL_SOFT_direct_channels")
-			&& AL.isExtensionPresent("AL_SOFT_direct_channels_remix");
+		if (alUseSOFT_direct_channels == null)
+		{
+			alUseSOFT_direct_channels =
+				AL.isExtensionPresent("AL_SOFT_direct_channels")
+				&& AL.isExtensionPresent("AL_SOFT_direct_channels_remix");
+		}
 		#end
-		alSource ??= AL.createSource();
-		alBufferPool ??= AL.genBuffers(64);
-		alQueuedBuffers ??= [];
+
+		if (alSource == null)
+			alSource = AL.createSource();
+
+		if (alBufferPool == null)
+			alBufferPool = AL.genBuffers(64);
+
+		if (alQueuedBuffers == null)
+			alQueuedBuffers = [];
 
 		#if lime_funkin
 		if (alUseSOFT_direct_channels == true)
 		{
-			AL.sourcei(alSource, AL.DIRECT_CHANNELS_SOFT, AL.REMIX_UNMATCHED_SOFT);
+			AL.sourcei(
+				alSource,
+				AL.DIRECT_CHANNELS_SOFT,
+				AL.REMIX_UNMATCHED_SOFT
+			);
 		}
 		#end
 		#end
@@ -688,6 +763,7 @@ class LibVLCVideo
 		alFrameSize = Stdlib.sizeof(cpp.Int16) * channels;
 
 		return true;
+
 		#elseif lime_miniaudio
 		@:nullSafety(Off)
 		if (audioSource != null)
@@ -703,18 +779,17 @@ class LibVLCVideo
 			audioSource = null;
 		}
 
-		final ringBufferConfig:MAAudioRingBufferConfig = MAAudioRingBufferConfig.init(S16, channels, rate, rate * 2);
+		final ringBufferConfig:MAAudioRingBufferConfig =
+			MAAudioRingBufferConfig.init(S16, channels, rate, rate * 2);
 
-		final ringBuffer:MAAudioRingBuffer = MAAudioRingBuffer.init(ringBufferConfig);
+		final ringBuffer:MAAudioRingBuffer =
+			MAAudioRingBuffer.init(ringBufferConfig);
 
 		if (ringBuffer != null)
 		{
 			audioSource = new AudioSource();
-
 			audioSource.buffer = createAudioBuffer(ringBuffer, ringBufferConfig);
-
 			audioSource.init();
-
 			audioSource.gain = audioSourceInitialGain;
 
 			video.onAudioFormatSetup.dispatch();
@@ -730,16 +805,17 @@ class LibVLCVideo
 
 	#if lime_miniaudio
 	@:noCompletion
-	private function createAudioBuffer(ringBuffer:MAAudioRingBuffer, ringBufferConfig:MAAudioRingBufferConfig):AudioBuffer
+	private function createAudioBuffer(
+		ringBuffer:MAAudioRingBuffer,
+		ringBufferConfig:MAAudioRingBufferConfig
+	):AudioBuffer
 	{
 		final audioBuffer:AudioBuffer = new AudioBuffer();
 
 		audioBuffer.frames = ringBuffer.get_length_in_pcm_frames();
-
 		audioBuffer.sampleRate = ringBufferConfig.sampleRate;
 		audioBuffer.channels = ringBufferConfig.channels;
 		audioBuffer.format = ringBufferConfig.format;
-
 		audioBuffer.__srcMAAudioRingBuffer = ringBuffer;
 
 		return audioBuffer;
@@ -750,47 +826,61 @@ class LibVLCVideo
 	private function audioOutput_onPlay(samples:BytesData):Void
 	{
 		#if lime_openal
-		if (alSource != null && alBufferPool != null && alQueuedBuffers != null && alFormat != null && alFrameSize != null && alSampleRate != null)
+		if (alSource != null
+			&& alBufferPool != null
+			&& alQueuedBuffers != null
+			&& alFormat != null
+			&& alFrameSize != null
+			&& alSampleRate != null)
 		{
 			final processed:Int = AL.getSourcei(alSource, AL.BUFFERS_PROCESSED);
 
 			if (processed > 0)
 			{
-				final alUnqueuedBuffers:Array<ALBuffer> = AL.sourceUnqueueBuffers(alSource, processed);
+				final alUnqueuedBuffers:Array<ALBuffer> =
+					AL.sourceUnqueueBuffers(alSource, processed);
 
 				for (alBuffer in alUnqueuedBuffers)
-				{
 					alBufferPool.push(alBuffer);
-				}
 
 				alQueuedBuffers.splice(0, processed);
 			}
 
 			var alBuffer:Null<ALBuffer> = alBufferPool.shift();
 
-			alBuffer ??= AL.createBuffer();
+			if (alBuffer == null)
+				alBuffer = AL.createBuffer();
 
 			if (alBuffer != null)
 			{
-				AL.bufferData(alBuffer, alFormat, UInt8Array.fromBytes(Bytes.ofData(samples)), samples.length * alFrameSize, alSampleRate);
+				AL.bufferData(
+					alBuffer,
+					alFormat,
+					UInt8Array.fromBytes(Bytes.ofData(samples)),
+					samples.length * alFrameSize,
+					alSampleRate
+				);
 
 				AL.sourceQueueBuffer(alSource, alBuffer);
-
 				alQueuedBuffers.push(alBuffer);
 
 				if (AL.getSourcei(alSource, AL.SOURCE_STATE) != AL.PLAYING)
 					AL.sourcePlay(alSource);
 			}
 		}
+
 		#elseif lime_miniaudio
-		if (audioSource != null && audioSource.buffer?.__srcMAAudioRingBuffer != null)
+		if (audioSource != null
+			&& audioSource.buffer != null
+			&& audioSource.buffer.__srcMAAudioRingBuffer != null)
 		{
-			audioSource.buffer.__srcMAAudioRingBuffer.write_pcm_frames(Pointer.ofArray(samples), samples.length);
+			audioSource.buffer.__srcMAAudioRingBuffer.write_pcm_frames(
+				Pointer.ofArray(samples),
+				samples.length
+			);
 
 			if (audioSource != null && !audioSource.playing)
-			{
 				audioSource.play();
-			}
 		}
 		#end
 	}
@@ -799,15 +889,15 @@ class LibVLCVideo
 	private function audioOutput_onPause():Void
 	{
 		#if lime_openal
-		if (alSource != null && AL.getSourcei(alSource, AL.SOURCE_STATE) != AL.PAUSED)
+		if (alSource != null
+			&& AL.getSourcei(alSource, AL.SOURCE_STATE) != AL.PAUSED)
 		{
 			AL.sourcePause(alSource);
 		}
+
 		#elseif lime_miniaudio
 		if (audioSource != null && audioSource.playing)
-		{
 			audioSource.pause();
-		}
 		#end
 	}
 
@@ -815,15 +905,15 @@ class LibVLCVideo
 	private function audioOutput_onResume():Void
 	{
 		#if lime_openal
-		if (alSource != null && AL.getSourcei(alSource, AL.SOURCE_STATE) == AL.PAUSED)
+		if (alSource != null
+			&& AL.getSourcei(alSource, AL.SOURCE_STATE) == AL.PAUSED)
 		{
 			AL.sourcePlay(alSource);
 		}
+
 		#elseif lime_miniaudio
 		if (audioSource != null && !audioSource.playing)
-		{
 			audioSource.play();
-		}
 		#end
 	}
 
@@ -831,34 +921,40 @@ class LibVLCVideo
 	private function audioOutput_onFlush():Void
 	{
 		#if lime_openal
-		if (alSource != null && AL.getSourcei(alSource, AL.SOURCE_STATE) != AL.STOPPED)
+		if (alSource != null
+			&& AL.getSourcei(alSource, AL.SOURCE_STATE) != AL.STOPPED)
 		{
 			AL.sourceStop(alSource);
 		}
+
 		#elseif lime_miniaudio
 		if (audioSource != null)
 		{
 			if (audioSource.playing)
-			{
 				audioSource.pause();
-			}
 
-			if (audioSource.buffer?.__srcMAAudioRingBuffer != null)
+			if (audioSource.buffer != null
+				&& audioSource.buffer.__srcMAAudioRingBuffer != null)
 			{
-				// When we are changing the time of the LibVLC media player this function is called,
-				// if we dont drain the audio frames currently present,
-				// the audio will start to become glitchy.
-				final frameCount:Int = audioSource.buffer.__srcMAAudioRingBuffer.get_length_in_pcm_frames();
+				final frameCount:Int =
+					audioSource.buffer.__srcMAAudioRingBuffer.get_length_in_pcm_frames();
 
 				if (frameCount > 0)
 				{
 					final mappedBuffer:RawPointer<cpp.Void> = untyped NULL;
 
-					final mappedFrameCount:Int = audioSource.buffer.__srcMAAudioRingBuffer.map_consume(frameCount,
-						Pointer.fromRaw(RawPointer.addressOf(mappedBuffer)));
+					final mappedFrameCount:Int =
+						audioSource.buffer.__srcMAAudioRingBuffer.map_consume(
+							frameCount,
+							Pointer.fromRaw(RawPointer.addressOf(mappedBuffer))
+						);
 
 					if (mappedFrameCount > 0)
-						audioSource.buffer.__srcMAAudioRingBuffer.unmap_consume(mappedFrameCount);
+					{
+						audioSource.buffer.__srcMAAudioRingBuffer.unmap_consume(
+							mappedFrameCount
+						);
+					}
 				}
 			}
 		}
